@@ -1,0 +1,11 @@
+{
+  "_about": "Public repos gh-watch.mjs keeps an eye on, which board address gets the notes, and (optional) where the review checklist lives. Run gh-watch on ONE machine (its state is per machine).",
+  "repos": [
+    {
+      "repo": "your-name/your-public-repo",
+      "to": "mac",
+      "why": "the one public repo; it should grow",
+      "guide": "the checklist is in the wiki, pages/projects/public-repo.md"
+    }
+  ]
+}

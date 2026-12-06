@@ -1,0 +1,36 @@
+{
+  "_about": "Who is who. Each key is a board address, fixed by that machine's ~/.session-board.json ({\"me\": \"laptop\"}). Claude session TITLES change (a new account, a rename, a new session); this does not. Edit it when a machine's role changes: every session is told its own entry at start.",
+  "machines": {
+    "laptop": {
+      "name": "the laptop",
+      "hardware": "MacBook Pro, 16 GB",
+      "where": "travels; sleeps, so nothing scheduled may depend on it",
+      "owns": [
+        "sign-ups and web forms in its own Chrome",
+        "research and light jobs the other machines send it"
+      ],
+      "not": "no long batches"
+    },
+    "mac": {
+      "name": "the Mac mini",
+      "hardware": "Mac mini",
+      "where": "always on, at home",
+      "owns": [
+        "the long-running jobs and every launchd schedule",
+        "the website deploys",
+        "watching the public repo (gh-watch.mjs)"
+      ]
+    },
+    "windows": {
+      "name": "the Windows PC",
+      "where": "always on",
+      "owns": [
+        "the games and their builds"
+      ]
+    }
+  },
+  "conventions": [
+    "Start every SendMessage with your board address in brackets, e.g. \"[laptop] ...\", because the receiver sees only your Claude title.",
+    "Hand work over on the board (post / reply), which survives a renamed or closed session; SendMessage is only the doorbell."
+  ]
+}

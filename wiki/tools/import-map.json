@@ -1,0 +1,10 @@
+{
+  "_about": "Where imported Claude memories go. `routes`: a memory's project folder name (e.g. my-app from ~/.claude/projects/-Users-me-my-app) matched against `match`, first hit wins. `map`: one memory file name (without .md) to a section. Anything else lands in misc.",
+  "routes": [
+    { "match": "session-board|claude-wiki", "section": "machines" },
+    { "match": ".", "section": "projects" }
+  ],
+  "map": {
+    "user_profile": "owner"
+  }
+}

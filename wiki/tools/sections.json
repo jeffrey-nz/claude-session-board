@@ -1,0 +1,24 @@
+{
+  "_about": "The wiki's sections: one folder each under pages/. `titles` are the names readers see; `start` lists the pages the front page puts under 'Start here'; `kinds` renames the groups a section page is split into.",
+  "sections": {
+    "owner": "Who you are, how you write, how you want things done",
+    "working-with-claude": "How Claude sessions should work: scope, corrections, standing rules",
+    "machines": "The computers, the Claude accounts and sessions, the session board, where repos live",
+    "accounts": "Outside accounts and where their sign-ins are kept (never the secrets themselves)",
+    "projects": "Your projects: decisions, recipes, traps",
+    "misc": "Not sorted yet"
+  },
+  "titles": {
+    "owner": "You",
+    "working-with-claude": "Working with Claude",
+    "machines": "Machines & sessions",
+    "accounts": "Accounts & sign-ins",
+    "projects": "Projects",
+    "misc": "Unsorted"
+  },
+  "start": ["machines/session-board"],
+  "kinds": {
+    "user": "About you",
+    "feedback": "How you want things done"
+  }
+}

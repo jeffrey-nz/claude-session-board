@@ -1,0 +1,84 @@
+// Two machines, one board: a bare repo stands in for GitHub, and each "machine" is a clone with its own HOME.
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const kit = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'board-'));
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+const remote = path.join(tmp, 'remote.git');
+git(tmp, 'init', '--quiet', '--bare', '-b', 'main', remote);
+const seed = path.join(tmp, 'seed');
+fs.mkdirSync(seed);
+for (const f of ['board.mjs', 'hook.mjs', 'machines.json']) fs.copyFileSync(path.join(kit, f), path.join(seed, f));
+git(seed, 'init', '--quiet', '-b', 'main');
+git(seed, 'add', '.');
+git(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'seed');
+git(seed, 'remote', 'add', 'origin', remote);
+git(seed, 'push', '--quiet', '-u', 'origin', 'main');
+
+function machine(name) {
+  const home = path.join(tmp, `home-${name}`);
+  fs.mkdirSync(home);
+  fs.writeFileSync(path.join(home, '.session-board.json'), JSON.stringify({ me: name }));
+  const dir = path.join(home, 'session-board');
+  git(tmp, 'clone', '--quiet', remote, dir);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, BOARD_AS: '', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  delete env.BOARD_AS;
+  const run = (...a) => spawnSync(process.execPath, [path.join(dir, 'board.mjs'), ...a], { encoding: 'utf8', env });
+  const hook = (input) => spawnSync(process.execPath, [path.join(dir, 'hook.mjs')], { encoding: 'utf8', env, input: JSON.stringify(input) });
+  return { run, hook, dir };
+}
+const laptop = machine('laptop');
+const mac = machine('mac');
+
+test('--help prints the usage and touches nothing', () => {
+  const r = laptop.run('post', '--to', 'mac', '--subject', 'x', '--body', 'y', '--help');
+  assert.strictEqual(r.status, 0);
+  assert.match(r.stdout, /inbox/);
+  assert.strictEqual(git(laptop.dir, 'log', '--oneline').trim().split('\n').length, 1, 'nothing was committed');
+});
+
+test('a note posted on one machine reaches the other, and its state travels back', () => {
+  let r = laptop.run('post', '--to', 'mac', '--subject', 'Review the PR', '--body', 'PR 3 needs a look');
+  assert.strictEqual(r.status, 0, r.stderr);
+  const id = r.stdout.match(/posted (\S+)/)[1];
+
+  r = mac.run('inbox');
+  assert.match(r.stdout, /Review the PR/);
+  assert.strictEqual(mac.run('ack', id).status, 0);
+  assert.strictEqual(mac.run('done', id, '--note', 'merged').status, 0);
+
+  r = laptop.run('inbox');
+  assert.match(r.stdout, /mac finished "Review the PR": merged/);
+});
+
+test('a claim held by one machine is refused to the other until it is released', () => {
+  assert.strictEqual(laptop.run('claim', 'my-app', 'refactoring').status, 0);
+  const busy = mac.run('claim', 'my-app', 'also refactoring');
+  assert.strictEqual(busy.status, 1);
+  assert.match(busy.stdout, /BUSY: my-app is held by laptop/);
+  assert.strictEqual(laptop.run('release', 'my-app').status, 0);
+  assert.strictEqual(mac.run('claim', 'my-app', 'now mine').status, 0);
+});
+
+test('the SessionStart hook says which machine this is, from machines.json', () => {
+  const r = mac.hook({ hook_event_name: 'SessionStart', cwd: mac.dir });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout).hookSpecificOutput;
+  assert.match(out.additionalContext, /You are on the Mac mini/);
+  assert.doesNotMatch(out.additionalContext, /shared-wiki/, 'no wiki block unless one is configured');
+});
+
+test('the prompt hook shows a new note beside the prompt', () => {
+  laptop.run('post', '--to', 'mac', '--subject', 'Deploy the site', '--body', 'when tests pass');
+  mac.run('log');   // any command pulls
+  const r = mac.hook({ hook_event_name: 'UserPromptSubmit', prompt: 'hi', cwd: tmp, session_title: 'mac · x' });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Deploy the site/);
+});
