@@ -49,8 +49,7 @@ test('a note posted on one machine reaches the other, and its state travels back
   assert.strictEqual(r.status, 0, r.stderr);
   const id = r.stdout.match(/posted (\S+)/)[1];
 
-  r = mac.run('inbox');
-  assert.match(r.stdout, /Review the PR/);
+    assert.match(r.stdout, /Review the PR/);
   assert.strictEqual(mac.run('ack', id).status, 0);
   assert.strictEqual(mac.run('done', id, '--note', 'merged').status, 0);
 
@@ -80,5 +79,5 @@ test('the prompt hook shows a new note beside the prompt', () => {
   mac.run('log');   // any command pulls
   const r = mac.hook({ hook_event_name: 'UserPromptSubmit', prompt: 'hi', cwd: tmp, session_title: 'mac · x' });
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.match(r.stdout, /Deploy the site/);
+  assert.match(r.stdout, /Deploy the site/, r.stderr);
 });
