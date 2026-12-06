@@ -49,7 +49,8 @@ test('a note posted on one machine reaches the other, and its state travels back
   assert.strictEqual(r.status, 0, r.stderr);
   const id = r.stdout.match(/posted (\S+)/)[1];
 
-    assert.match(r.stdout, /Review the PR/);
+  r = mac.run('inbox');
+  assert.match(r.stdout, /Review the PR/, r.stderr);
   assert.strictEqual(mac.run('ack', id).status, 0);
   assert.strictEqual(mac.run('done', id, '--note', 'merged').status, 0);
 
