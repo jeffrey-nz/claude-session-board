@@ -109,7 +109,8 @@ const ago = (iso) => {
 };
 
 function parseNote(file) {
-  const text = fs.readFileSync(file, 'utf8');
+  // A Windows checkout with core.autocrlf turns every \n into \r\n: read the note either way.
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const cut = text.indexOf('\n---\n');
   const head = JSON.parse(text.slice(0, cut));
   return { ...head, body: text.slice(cut + 5).trim(), file };

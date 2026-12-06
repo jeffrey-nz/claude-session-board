@@ -108,7 +108,7 @@ function notify(title, text) {
 function notes() {
   const d = path.join(ROOT, 'notes');
   return fs.readdirSync(d).filter((f) => f.endsWith('.md')).sort().map((f) => {
-    const t = fs.readFileSync(path.join(d, f), 'utf8'); const cut = t.indexOf('\n---\n');
+    const t = fs.readFileSync(path.join(d, f), 'utf8').replace(/\r\n/g, '\n'); const cut = t.indexOf('\n---\n');
     return { ...JSON.parse(t.slice(0, cut)), body: t.slice(cut + 5).trim() };
   });
 }
