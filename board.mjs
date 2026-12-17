@@ -133,7 +133,7 @@ function statuses() {
   }
   return out;
 }
-const addressedToMe = (n) => [ME, MACHINE, 'all'].includes(n.to) || (n.to === MACHINE && ME.startsWith(MACHINE));
+const addressedToMe = (n) => [ME, MACHINE, 'all'].includes(n.to); // MACHINE is ME's prefix: a note to "mac" reaches "mac-games"
 function stateOf(n, st) {
   const list = st.get(n.id) || [];
   return list.length ? list[list.length - 1] : { state: 'open' };
@@ -161,12 +161,12 @@ function setState(id, state, note) {
   commitAndPush(`${ME} ${state}: ${n.subject}`, [rel(file)]);
   return n;
 }
-function findNote(id) {
-  const all = notes();
+function pickNote(all, id) {
   const hit = all.filter((n) => n.id === id || n.id.startsWith(id) || n.id.endsWith(id));
   if (hit.length !== 1) throw new Error(hit.length ? `"${id}" fits ${hit.length} notes; give more of the id` : `no note "${id}"`);
   return hit[0];
 }
+const findNote = (id) => pickNote(notes(), id);
 function bodyArg() {
   if (flags['body-file']) return fs.readFileSync(String(flags['body-file']), 'utf8');
   return flags.body === true ? '' : flags.body;
@@ -219,18 +219,22 @@ function identity() {
 function brief({ cwdRepo } = {}) {
   const st = statuses();
   const seen = new Set(local.seen || []);
+  // Read the notes ONCE: the prompt hook runs this on every prompt, and looking up each reply's original with
+  // findNote() re-read every note file per reply (other machines' replies are never "seen" here, so it grew forever).
+  const all = notes();
+  const original = (n) => quiet(() => pickNote(all, n.re));
   // A reply needs no ack: it is listed until read, then drops off. A request stays until done.
-  const mine = notes().filter((n) => addressedToMe(n) && n.from !== ME && !['done', 'declined'].includes(stateOf(n, st).state) && !(n.re && seen.has(n.id)));
+  const mine = all.filter((n) => addressedToMe(n) && n.from !== ME && !['done', 'declined'].includes(stateOf(n, st).state) && !(n.re && seen.has(n.id)));
   const lines = [];
   for (const n of mine) {
     const s = stateOf(n, st);
     lines.push(`  ${seen.has(n.id) ? ' ' : '*'} ${n.id}  from ${n.from}, ${ago(n.at)}${s.state !== 'open' ? ` [${s.state} by ${s.by}]` : ''}: ${n.subject}`);
   }
   // Replies to MY notes that I have not seen
-  const replies = notes().filter((n) => n.re && n.from !== ME && !seen.has(n.id) && !addressedToMe(n) && quiet(() => findNote(n.re).from === ME));
-  for (const n of replies) lines.push(`  * ${n.id}  ${n.from} replied to "${quiet(() => findNote(n.re).subject)}"`);
+  const replies = all.filter((n) => n.re && n.from !== ME && !seen.has(n.id) && !addressedToMe(n) && original(n)?.from === ME);
+  for (const n of replies) lines.push(`  * ${n.id}  ${n.from} replied to "${original(n)?.subject}"`);
   const doneMine = [];
-  for (const n of notes().filter((x) => x.from === ME)) {
+  for (const n of all.filter((x) => x.from === ME)) {
     const s = stateOf(n, st);
     if (s.state === 'done' && !seen.has(`${n.id}#done`)) doneMine.push({ key: `${n.id}#done`, line: `  * ${s.by} finished "${n.subject}"${s.note ? `: ${s.note}` : ''}` });
   }
@@ -377,7 +381,6 @@ try {
     case 'brief': {
       const b = brief({ cwdRepo: flags.repo });
       // --unseen-only (the hook): say nothing unless something is new since `inbox` was last read
-      const fresh = b.lines.some((l) => l.startsWith('  *')) || b.doneMine.length;
       if (flags['unseen-only']) {
         // The hook runs on EVERY prompt: print only what is new, and count the open notes already read, which
         // otherwise piled up (60+ old FYIs, 13 KB on each prompt, 2026-12-06).
