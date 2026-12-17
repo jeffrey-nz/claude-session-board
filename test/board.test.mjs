@@ -91,3 +91,32 @@ test('the prompt hook shows a new note beside the prompt', () => {
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, /Deploy the site/, r.stderr);
 });
+
+test('a claim survives losing a push race in a clone with an uncommitted edit', () => {
+  // Another machine pushes between this one's pull and its push, so the push is rejected and the retry must fetch
+  // and rebase. A pre-push hook on the laptop makes the Mac push a heartbeat at exactly that moment.
+  const fwd = (p) => p.split(path.sep).join('/'); // the hook is a sh script, on Windows too
+  const fired = path.join(tmp, 'pre-push-fired');
+  const hookFile = path.join(laptop.dir, '.git', 'hooks', 'pre-push');
+  const macHome = fwd(path.join(tmp, 'home-mac'));
+  fs.writeFileSync(hookFile, `#!/bin/sh
+[ -e "${fwd(fired)}" ] && exit 0
+touch "${fwd(fired)}"
+HOME="${macHome}" USERPROFILE="${macHome}" node "${fwd(path.join(mac.dir, 'board.mjs'))}" here "elsewhere" >/dev/null 2>&1
+exit 0
+`, { mode: 0o755 });
+  const machines = path.join(laptop.dir, 'machines.json');
+  const before = fs.readFileSync(machines, 'utf8');
+  fs.writeFileSync(machines, `${before}\n`); // the owner editing machines.json, not committed yet
+  try {
+    const r = laptop.run('claim', 'race-topic', 'mine');
+    assert.ok(fs.existsSync(fired), 'the race happened');
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /race-topic: yours until/);
+    assert.match(git(laptop.dir, 'status', '--porcelain', 'machines.json'), /machines\.json/, 'the uncommitted edit is still there');
+    assert.match(git(path.join(tmp, 'remote.git'), 'show', 'main:claims/race-topic.json'), /"holder": "laptop"/);
+  } finally {
+    fs.rmSync(hookFile, { force: true });
+    fs.writeFileSync(machines, before);
+  }
+});

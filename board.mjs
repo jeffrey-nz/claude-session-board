@@ -74,11 +74,17 @@ const git = (args, opts = {}) => {
 const quiet = (fn) => { try { return fn(); } catch { return null; } };
 
 // ---------- sync ----------
+function fetchRebase() {
+  //   Fetch, then rebase onto origin/main by name: a pull reads FETCH_HEAD, and two pulls at once (the hook's, the
+  //   waker's) write it together and fail with "Cannot rebase onto multiple branches" (2026-12-05).
+  //   --autostash: an edit not yet committed here (machines.json, say) must not make the rebase refuse.
+  git(['fetch', '--quiet', 'origin', 'main'], { timeout: 20000 });
+  git(['rebase', '--quiet', '--autostash', 'origin/main']);
+  return true;
+}
 function pull() {
   if (flags.offline) return false;
-    //   Fetch, then rebase onto origin/main by name: a pull reads FETCH_HEAD, and two pulls at once (the hook's, the
-  //   waker's) write it together and fail with "Cannot rebase onto multiple branches" (2026-12-05).
-  return quiet(() => { git(['fetch', '--quiet', 'origin', 'main'], { timeout: 20000 }); git(['rebase', '--quiet', '--autostash', 'origin/main']); return true; }) !== null;
+  return quiet(fetchRebase) !== null;
 }
 function commitAndPush(message, files) {
   git(['add', '--', ...files]);
@@ -86,7 +92,9 @@ function commitAndPush(message, files) {
   if (flags.offline) { console.log('(offline: committed here, pushed by the next command that can reach GitHub)'); return true; }
   for (let attempt = 0; attempt < 3; attempt++) {
     if (quiet(() => git(['push', '--quiet'], { timeout: 30000 })) !== null) return true;
-    if (quiet(() => git(['pull', '--rebase', '--quiet'], { timeout: 20000 })) === null) {
+    // The same fetch and rebase as pull(). A plain `git pull --rebase` here refused whenever the clone had an
+    // uncommitted change, which read as a lost claim race: `claim` then reset --hard, throwing that change away.
+    if (quiet(fetchRebase) === null) {
       quiet(() => git(['rebase', '--abort']));
       return false; // a real conflict: only a claim can produce one
     }
