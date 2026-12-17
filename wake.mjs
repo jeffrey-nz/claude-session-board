@@ -107,6 +107,7 @@ function notify(title, text) {
 }
 function notes() {
   const d = path.join(ROOT, 'notes');
+  if (!fs.existsSync(d)) return []; // a new board has no notes/ yet (git keeps no empty folder), as in board.mjs
   return fs.readdirSync(d).filter((f) => f.endsWith('.md')).sort().map((f) => {
     const t = fs.readFileSync(path.join(d, f), 'utf8').replace(/\r\n/g, '\n'); const cut = t.indexOf('\n---\n');
     return { ...JSON.parse(t.slice(0, cut)), body: t.slice(cut + 5).trim() };
@@ -120,7 +121,7 @@ function stateOf(id) {
   const all = files.map((f) => readJson(path.join(d, f), {})).sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
   return all.length ? all[all.length - 1] : { state: 'open' };
 }
-const forMe = (n) => [ME, MACHINE, 'all'].includes(n.to) || (n.to === MACHINE && ME.startsWith(MACHINE));
+const forMe = (n) => [ME, MACHINE, 'all'].includes(n.to); // MACHINE is ME's prefix: a note to "mac" reaches "mac-games"
 function wakeable() {
   const st = readJson(STATE, {});
   return notes().filter((n) => n.wake && forMe(n) && n.from !== ME && W.allowFrom.includes(String(n.from).split('-')[0]))

@@ -15,7 +15,7 @@ const remote = path.join(tmp, 'remote.git');
 git(tmp, 'init', '--quiet', '--bare', '-b', 'main', remote);
 const seed = path.join(tmp, 'seed');
 fs.mkdirSync(seed);
-for (const f of ['board.mjs', 'hook.mjs', 'machines.json']) fs.copyFileSync(path.join(kit, f), path.join(seed, f));
+for (const f of ['board.mjs', 'hook.mjs', 'wake.mjs', 'machines.json']) fs.copyFileSync(path.join(kit, f), path.join(seed, f));
 git(seed, 'init', '--quiet', '-b', 'main');
 git(seed, 'add', '.');
 git(seed, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--quiet', '-m', 'seed');
@@ -32,7 +32,8 @@ function machine(name) {
   delete env.BOARD_AS;
   const run = (...a) => spawnSync(process.execPath, [path.join(dir, 'board.mjs'), ...a], { encoding: 'utf8', env });
   const hook = (input) => spawnSync(process.execPath, [path.join(dir, 'hook.mjs')], { encoding: 'utf8', env, input: JSON.stringify(input) });
-  return { run, hook, dir };
+  const wake = (...a) => spawnSync(process.execPath, [path.join(dir, 'wake.mjs'), ...a], { encoding: 'utf8', env });
+  return { run, hook, wake, dir };
 }
 const laptop = machine('laptop');
 const mac = machine('mac');
@@ -42,6 +43,14 @@ test('--help prints the usage and touches nothing', () => {
   assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /inbox/);
   assert.strictEqual(git(laptop.dir, 'log', '--oneline').trim().split('\n').length, 1, 'nothing was committed');
+});
+
+test('wake.mjs works on a new board that has no notes yet', () => {
+  // Runs before any note is posted: git keeps no empty notes/ folder, so a fresh board has none.
+  assert.ok(!fs.existsSync(path.join(mac.dir, 'notes')));
+  const r = mac.wake('status');
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /no wake notes for this machine/);
 });
 
 test('a note posted on one machine reaches the other, and its state travels back', () => {
